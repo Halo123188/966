@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Placement Check Task</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: lab-bench tool. Stage on the left, participant card on the right, results underneath, experimenter panel last. Stimulus colors are fixed; chrome follows the theme. */
+:root{--bg:#f4f5f3;--panel:#ffffff;--ink:#1c2422;--muted:#5d6a66;--line:#d5dad7;--accent:#0b6e63;--accent-ink:#ffffff;--warn:#a8480c;
+--body:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141917;--panel:#1d2422;--ink:#e6ebe8;--muted:#98a6a1;--line:#33403c;--accent:#4fc4b4;--accent-ink:#06211d;--warn:#f0a070;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#141917;--panel:#1d2422;--ink:#e6ebe8;--muted:#98a6a1;--line:#33403c;--accent:#4fc4b4;--accent-ink:#06211d;--warn:#f0a070;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.5 var(--body)}
+main{max-width:1120px;margin:0 auto;padding:20px 16px 48px;display:flex;flex-direction:column;gap:20px}
+h1,h2{margin:0;font-weight:600;text-wrap:balance}
+h1{font-size:22px}h2{font-size:15px}
+button,input,select{font:inherit;color:inherit}
+button{border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:8px 14px;cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:500}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+kbd{font:500 12px var(--mono);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.card p,.card li{margin:0;color:var(--muted);max-width:75ch}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<style>
+header{display:flex;flex-direction:column;gap:4px}
+header p{margin:0;color:var(--muted);max-width:70ch}
+</style>
+<header>
+  <h1>Placement Check Task</h1>
+  <p>A short visual task. Use a computer with a mouse or trackpad.</p>
+</header>
+
+<style>
+.bench{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:start}
+@media (max-width:860px){.bench{grid-template-columns:minmax(0,1fr)}}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:12px;min-width:0}
+#cv{display:block;width:100%;aspect-ratio:3/2;border-radius:6px;background:#9a9da1;touch-action:none}
+#prompt{min-height:3em;margin:0;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-weight:500}
+#swatch{width:26px;height:26px;border-radius:50%;border:2px solid rgba(0,0,0,.45);flex:none}
+.controls{display:flex;flex-wrap:wrap;gap:10px;min-height:40px}
+.stage.focus{position:fixed;inset:0;z-index:20;border:0;border-radius:0;background:#232527;align-items:center;justify-content:center;padding:12px}
+.stage.focus #cv{flex:none}
+.stage.focus #prompt{color:#f2f3f3;justify-content:center;text-align:center;font-size:18px;max-width:900px}
+.stage.focus .controls{justify-content:center}
+</style>
+<section class="bench">
+  <div class="stage">
+    <canvas id="cv" aria-label="Tabletop"></canvas>
+    <p id="prompt" aria-live="polite"><span id="swatch" hidden></span><span id="prompt-text">Example table. Read the card, then press Start.</span></p>
+    <div class="controls">
+      <button id="btn-back" type="button" hidden>Back</button>
+      <button class="primary" id="btn-next" type="button" hidden>Continue <kbd>Space</kbd></button>
+      <button id="btn-blocked" type="button" hidden>Blocked</button>
+      <button id="btn-fits" type="button" hidden>Not blocked</button>
+      <button id="btn-stop" type="button" hidden>Quit</button>
+    </div>
+  </div>
+
+  <style>
+  .intro ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
+  .intro label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+  .intro input{border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:7px 9px;color:var(--ink);width:100%}
+  #pid-note{font-size:13px;color:var(--warn);min-height:1.2em}
+  </style>
+  <aside class="card intro" aria-label="Before you start">
+    <h2>Before you start</h2>
+    <p>Takes about five minutes and runs FULL SCREEN.</p>
+    <button class="primary" id="btn-start" type="button">Start</button>
+  </aside>
+</section>
+
+<style>
+.csv-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+textarea.csv{width:100%;height:130px;font:12px/1.5 var(--mono);background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px;white-space:pre;overflow:auto;resize:vertical}
+.note{font-size:13px;color:var(--muted)}
+#save-note{font-weight:500;color:var(--ink)}
+</style>
+<section class="card" id="results">
+  <h2>Send your results</h2>
+  <p id="save-note">When you finish, a Send button appears here.</p>
+  <div class="csv-head"><button class="primary" id="btn-send" type="button" hidden>Send results</button></div>
+  <p class="note">Sending hands in your answers, click positions and timing under a random ID. It contains nothing that identifies you.</p>
+</section>
+
+<style>
+.owner h2{margin-top:6px}
+.settings{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px 14px}
+.settings label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+.settings input[type=number],.settings select{border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:6px 8px;color:var(--ink);width:100%}
+.settings label.check{flex-direction:row;align-items:center;gap:8px;color:var(--ink)}
+.tiles{display:flex;flex-wrap:wrap;gap:8px 28px;font-variant-numeric:tabular-nums}
+.tiles div{display:flex;flex-direction:column}
+.tiles b{font:500 20px var(--mono)}
+.tiles span{font-size:12px;color:var(--muted)}
+.bars{display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;gap:6px 10px;align-items:center;font-size:13px;font-variant-numeric:tabular-nums}
+.bars .track{height:14px;background:var(--bg);border-radius:3px;overflow:hidden}
+.bars .fill{height:100%;background:var(--accent);border-radius:3px}
+.bars .fill.other{background:var(--muted)}
+.bars .val{font-family:var(--mono);color:var(--muted)}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;min-width:100%}
+th,td{text-align:left;padding:5px 12px 5px 0;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--muted);font-weight:500}
+</style>
+<section class="card owner" id="owner" hidden>
+  <h2>Experimenter panel (shown because the address ends in #experimenter)</h2>
+  <div class="settings">
+    <label for="set-trials">Main trials (11 per block)
+      <input id="set-trials" type="number" min="11" max="330" step="11" value="33"></label>
+    <label for="set-practice">Practice trials (0 to 4)
+      <input id="set-practice" type="number" min="0" max="4" value="4"></label>
+    <label for="set-expo">Scene exposure (ms)
+      <input id="set-expo" type="number" min="50" max="5000" step="50" value="300"></label>
+    <label for="set-load">Objects at the target circle
+      <input id="set-load" type="number" min="4" max="6" value="5"></label>
+    <label for="set-k">Objects per scene
+      <input id="set-k" type="number" min="6" max="8" value="8"></label>
+    <label for="set-set">Trial set
+      <select id="set-set"><option value="0">Random (1 to 4)</option><option value="1">Set 1</option><option value="2">Set 2</option><option value="3">Set 3</option><option value="4">Set 4</option></select></label>
+    <label class="check" for="set-tutorial"><input id="set-tutorial" type="checkbox" checked> Show the tutorial</label>
+    <label class="check" for="set-full"><input id="set-full" type="checkbox" checked> Run full screen</label>
+    <label class="check" for="set-debrief"><input id="set-debrief" type="checkbox"> Blocked-answer feedback in main trials</label>
+  </div>
+  <p class="note">Participants always get the defaults above. A link ending in #set-2 forces set 2. Changing objects or load changes the layouts, so keep them fixed while collecting. Collected data is in your Google Sheet.</p>
+
+  <h2>Your own last run (main trials)</h2>
+  <div class="tiles">
+    <div><b id="t-n">0</b><span>trials done</span></div>
+    <div><b id="t-acc">–</b><span>judgment accuracy</span></div>
+    <div><b id="t-rt">–</b><span>median judgment time</span></div>
+    <div><b id="t-edge">–</b><span>misses at the target circle</span></div>
+    <div><b id="t-inside">–</b><span>blocker effect on misses</span></div>
+  </div>
+  <div class="bars" id="bars"></div>
+  <p class="note">Bar length is the share of misses (click more than 50 px off); the text adds the median error of the other clicks.</p>
+  <div class="csv-head"><button id="btn-copy" type="button">Copy my last run as CSV</button><span class="note" id="copy-note" aria-live="polite"></span></div>
+  <textarea class="csv" id="csv" readonly aria-label="Your last run as CSV"></textarea>
+
+</section>
+
+</main>
+<script>
+(() => {
+/* ===================================================================================================
+   RESEARCHER: paste the web-app URL of your Google Apps Script here (it ends in /exec).
+   With an empty string the task still runs, but the Send button cannot hand in anything.
+   =================================================================================================== */
+const ENDPOINT = 'https://script.google.com/macros/s/AKfycbxUnF4xVDXXevbsI6tLYW1c09uezJYXrJks2DqsMnrcB1039LYEYlVMj8qcW62TdeylvQ/exec';
+
+const W = 720, H = 480, RR = 100, RO = 18, TH = RR + RO;   // RR: region radius. TH: centre distance at which a disc just touches a region
+const SEP = 280;                                           // minimum distance between region centres
+const N_SETS = 4, BLOCK = 11, MISS = 50;
+const TABLE = '#9a9da1';
+// ordered by distinctness: a scene with K objects uses the first K
+const PALETTE = ['#E3172B','#1B4FD8','#FFE21A','#12A150','#1A1A1A','#8E2FD6','#FFFFFF','#FF8FD0'];
+const $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d'), stage = document.querySelector('.stage');
+const promptText = $('prompt-text'), swatch = $('swatch');
+const btn = {back:$('btn-back'), next:$('btn-next'), fits:$('btn-fits'), blocked:$('btn-blocked'), stop:$('btn-stop')};
+
+/* ---------- random numbers: layouts come from a seeded generator so a trial set is the same for everyone ---------- */
+function mulberry32(a){ return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+let rng = Math.random;
+const rand = (a,b) => a + rng()*(b-a);
+const pick = a => a[Math.floor(rng()*a.length)];
+const shuffle = (a, r = rng) => { for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; };
+const dist = (a,b) => Math.hypot(a.x-b.x, a.y-b.y);
+
+/* ---------- layout generation ---------- */
+let REG = [];   // regions of the layout currently on screen; set per trial
+function makeRegs(){   // three regions at random places, at least SEP apart
+  for(let t=0; t<4000; t++){
+    const r = [0,1,2].map(() => ({x:rand(RR+8, W-RR-8), y:rand(RR+8, H-RR-8)}));
+    if(dist(r[0],r[1]) >= SEP && dist(r[0],r[2]) >= SEP && dist(r[1],r[2]) >= SEP) return r;
+  }
+  return shuffle([{x:112,y:112},{x:608,y:112},{x:360,y:368}]);
+}
+// distance bands from a region centre
+const BAND = { inside:[0,TH-45], edgeClear:[TH+3,TH+6], edgeBlocked:[TH-6,TH-3] };
+const eitherEdge = () => rng() < .5 ? 'edgeClear' : 'edgeBlocked';
+const TIERS = [15, 30, 45];   // companions sit at one of three fixed distances outside the collision line (px)
+// The target circle holds `load` objects: the ones its type requires, then companions (close to the edge, clearly not touching).
+// Companions take the three tiers in turn, starting with `tier` when the probe has to be at a given tier.
+function targetConfig(type, load, tier){
+  const c = type === 'inside-blocker' ? [['inside','inside'], ['boundary', eitherEdge()]]
+          : type === 'near-miss'      ? [['boundary','edgeClear']]
+          : type === 'just-blocked'   ? [['boundary','edgeBlocked']]
+          : [];                                                    // clear-near: companions only
+  const order = shuffle(TIERS.slice());
+  if(tier){ order.splice(order.indexOf(tier), 1); order.unshift(tier); }
+  for(let i=0; c.length < load; i++) c.push(['companion','companion', i < 3 ? order[i] : pick(TIERS)]);
+  return c;
+}
+// A non-target circle holds at most one object.
+const LIGHT = { 'lone-edge': () => [['boundary', eitherEdge()]], 'lone-companion': () => [['companion','companion', pick(TIERS)]], 'empty': () => [] };
+const inBounds = p => p.x>=RO+6 && p.x<=W-RO-6 && p.y>=RO+6 && p.y<=H-RO-6;
+
+function makeLayout(target, ttype, load, K, tier){
+  for(let attempt=0; attempt<1500; attempt++){
+    const objs = [], regs = makeRegs(); let ok = true;
+    let spare = K - load - 1;                                      // objects left for the other circles; at least one stays far
+    const types = [0,1,2].map(c => c === target-1 ? ttype : (spare-- > 0 ? pick(['lone-edge','lone-companion']) : 'empty'));
+    for(let c=0; c<3 && ok; c++){
+      const specs = c === target-1 ? targetConfig(ttype, load, tier) : LIGHT[types[c]]();
+      for(const [pos,band,tr] of specs){
+        let placed = null;
+        for(let t=0; t<250 && !placed; t++){
+          const d = tr ? rand(TH+tr-2, TH+tr+2) : rand(BAND[band][0], BAND[band][1]), a = rand(0, Math.PI*2);
+          const p = {x:regs[c].x+d*Math.cos(a), y:regs[c].y+d*Math.sin(a)};
+          if(!inBounds(p) || objs.some(o => dist(o,p) < 2*RO+6)) continue;
+          if(regs.some((r,i) => i !== c && dist(p,r) < TH+30)) continue;          // must be clearly outside the other regions
+          placed = {x:p.x, y:p.y, pos, circle:c+1, gap:dist(p,regs[c])-TH, tier: tr || 'NA'};
+        }
+        if(!placed){ ok = false; break; }
+        objs.push(placed);
+      }
+    }
+    while(ok && objs.length < K){
+      let placed = null;
+      for(let t=0; t<400 && !placed; t++){
+        const p = {x:rand(RO+6,W-RO-6), y:rand(RO+6,H-RO-6)};
+        const g = Math.min(...regs.map(r => dist(p,r))) - TH;
+        if(g < 30 || objs.some(o => dist(o,p) < 2*RO+6)) continue;
+        placed = {x:p.x, y:p.y, pos:'far', circle:0, gap:g, tier:'NA'};
+      }
+      if(!placed) ok = false; else objs.push(placed);
+    }
+    if(!ok) continue;
+    const cols = shuffle(PALETTE.slice(0, objs.length));
+    objs.forEach((o,i) => o.color = cols[i]);
+    return {objs: shuffle(objs), target, ttype, types, regs, clear: objs.filter(o => o.circle === target).every(o => o.gap >= 0)};
+  }
+  return null;
+}
+function makeTrial(spec, load, K, id){
+  const [ttype,pos,tier] = spec, target = pick([1,2,3]);
+  const layout = makeLayout(target, ttype, load, K, tier) || makeLayout(target, ttype, 4, 7, tier);
+  const cand = layout.objs.filter(o => pos === 'elsewhere' ? o.circle !== target : (o.circle === target && o.pos === pos && (!tier || o.tier === tier)));
+  return {layout, id, target, probe: pick(cand.length ? cand : layout.objs)};
+}
+// Main trials. A block of 11 probes each of the five target-circle cells twice, plus one baseline outside the target circle.
+// Layouts without a blocker hold 1 edge object + companions; with a blocker, 1 inside + 1 edge + companions.
+// With nothing inside the target the answer is Blocked on 2 of 5; overall Fits is 3 of 11.
+// Layouts depend only on the set number (and load, K). The order inside each block is reshuffled for every participant.
+function buildMain(n, set, K, load){
+  rng = mulberry32(1000 * set + 17);
+  const blocks = [];
+  for(let b=0; b*BLOCK < n; b++){
+    const tA = TIERS[b % 3], tB = TIERS[(b+1) % 3], flip = b % 2;      // over three blocks every tier is probed twice in each companion row
+    const specs = [['just-blocked','boundary'], ['near-miss','boundary'],
+      ['inside-blocker','boundary'], ['inside-blocker','boundary'],
+      ['inside-blocker','inside'], ['inside-blocker','inside'],
+      [flip ? 'near-miss' : 'just-blocked','companion',tA], [flip ? 'just-blocked' : 'near-miss','companion',tB],
+      ['inside-blocker','companion',tA], ['inside-blocker','companion',tB],
+      ['clear-near','elsewhere']];
+    blocks.push(specs.map((s,i) => makeTrial(s, load, K, `S${set}-${String(b*BLOCK+i+1).padStart(2,'0')}`)));
+  }
+  rng = Math.random;
+  return blocks.flatMap(b => shuffle(b, Math.random)).slice(0, n);
+}
+function buildPractice(n, K, load, attempt){     // the same four practice trials for everyone; a repeat gets fresh layouts
+  rng = mulberry32(9000 + attempt);
+  const specs = shuffle([['near-miss','boundary'], ['inside-blocker','inside'], ['clear-near','companion',30], ['just-blocked','boundary']]);   // two not blocked, two blocked, in an order that changes with each attempt
+  const p = specs.slice(0, n).map((s,i) => makeTrial(s, load, K, `P${attempt}-${i+1}`));
+  rng = Math.random;
+  return p;
+}
+
+/* ---------- drawing ---------- */
+function fitCanvas(){   // backing store follows the size on screen, so the table stays sharp when it fills the screen
+  const d = Math.min(4, (window.devicePixelRatio || 1) * Math.max(1, (cv.clientWidth || W) / W));
+  cv.width = Math.round(W*d); cv.height = Math.round(H*d); ctx.setTransform(cv.width/W,0,0,cv.height/H,0,0);
+}
+function sizeStage(){   // in full-screen mode the table takes all the room left above the prompt and buttons
+  if(!stage.classList.contains('focus')){ cv.style.width = ''; return; }
+  cv.style.width = Math.max(240, Math.min(window.innerWidth - 24, (window.innerHeight - 170) * W / H)) + 'px';
+}
+async function enterFocus(full){
+  stage.classList.add('focus');
+  if(full){ try { await document.documentElement.requestFullscreen(); } catch(e) { /* the frame may refuse: the stage still fills the page */ } }
+  await new Promise(r => setTimeout(r, 350));
+  sizeStage(); fitCanvas();
+}
+function exitFocus(){
+  if(!stage.classList.contains('focus')) return;
+  stage.classList.remove('focus');
+  try { if(document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch(e) {}
+  sizeStage(); fitCanvas();
+}
+function drawTable(){ ctx.fillStyle = TABLE; ctx.fillRect(0,0,W,H); }
+function drawRegions(lit){            // lit: 0 = all plain, 1-3 = that region highlighted
+  REG.forEach((R,i) => {
+    ctx.save();
+    if(lit === i+1){ ctx.fillStyle = 'rgba(255,255,255,.38)'; ctx.beginPath(); ctx.arc(R.x,R.y,RR,0,Math.PI*2); ctx.fill(); }
+    ctx.setLineDash([7,6]); ctx.lineWidth = 2.5; ctx.strokeStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(R.x,R.y,RR,0,Math.PI*2); ctx.stroke(); ctx.restore();
+  });
+}
+function drawObj(o, alpha=1){
+  ctx.save(); ctx.globalAlpha = alpha; ctx.fillStyle = o.color; ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(o.x,o.y,RO,0,Math.PI*2); ctx.fill(); ctx.stroke(); ctx.restore();
+}
+function drawRing(o){
+  ctx.save(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(o.x,o.y,RO+8,0,Math.PI*2); ctx.stroke();
+  ctx.strokeStyle = '#111'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(o.x,o.y,RO+10,0,Math.PI*2); ctx.stroke(); ctx.restore();
+}
+function drawMask(){
+  drawTable();
+  for(let i=0;i<110;i++) drawObj({x:Math.random()*W, y:Math.random()*H, color:PALETTE[i%PALETTE.length]});
+}
+function label(text,x,y){
+  ctx.save(); ctx.font = '500 14px "IBM Plex Sans", system-ui, sans-serif'; ctx.textAlign = 'center';
+  ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.fillStyle = '#fff';
+  ctx.strokeText(text,x,y); ctx.fillText(text,x,y); ctx.restore();
+}
+function drawRest(){
+  rng = mulberry32(4242); const L = makeLayout(1, 'near-miss', 5, 8); rng = Math.random;
+  drawTable();
+  if(L){ REG = L.regs; drawRegions(1); L.objs.forEach(o => drawObj(o)); label('the plate goes in the lit circle', REG[0].x, REG[0].y + 5); }
+}
+
+/* ---------- session state ---------- */
+let runId = 0, waiter = null, phase = 'rest', current = null, ghost = null, session = null;
+const rows = [];
+const sleep = (ms, id) => new Promise(res => setTimeout(() => res(id === runId), ms));
+function waitFor(kind){ return new Promise(res => { waiter = {kind, res}; }); }
+function resolve(kind, value){ if(waiter && (waiter.kind === kind || (Array.isArray(waiter.kind) && waiter.kind.includes(kind)))){ const w = waiter; waiter = null; w.res(value); } }
+function say(text, color){ promptText.textContent = text; swatch.hidden = !color; if(color) swatch.style.background = color; }
+function show(...names){ for(const k in btn) btn[k].hidden = !names.includes(k); }
+const num = (id, lo, hi, def) => { const v = +$(id).value; return Math.max(lo, Math.min(hi, Number.isFinite(v) && $(id).value !== '' ? v : def)); };
+
+/* ---------- tutorial ---------- */
+async function tutorial(id){
+  rng = mulberry32(4242);
+  const A = makeLayout(1, 'near-miss', 5, 8), B = makeLayout(2, 'just-blocked', 5, 8), C = makeLayout(3, 'inside-blocker', 5, 8), D = makeLayout(2, 'near-miss', 5, 8);
+  rng = Math.random;
+  const edge = L => L.objs.find(o => o.circle === L.target && o.pos === 'boundary');
+  const scene = (L, lit, ring, alpha=1) => { REG = L.regs; drawTable(); drawRegions(lit); L.objs.forEach(o => drawObj(o, alpha)); if(ring) drawRing(ring); };
+  const P = edge(D);                       // the disc asked about on the try-it page
+  const steps = [
+    {text:'The table has three dashed circles. One of them lights up: a plate is about to be put down there, and it will fill that whole circle.', draw:() => { REG = A.regs; drawTable(); drawRegions(A.target); }},
+    {text:'Then coloured discs flash on the table for about a third of a second and vanish.', draw:() => scene(A, 0)},
+    {text:'Your job: decide whether the lit circle is blocked. Here it is NOT BLOCKED. Some discs are very close, but none of them touches the lit circle.', draw:() => scene(A, A.target)},
+    {text:'Here it is BLOCKED. The ringed disc overlaps the edge of the lit circle. The overlap can be small, so look carefully.', draw:() => scene(B, B.target, edge(B))},
+    {text:'Also BLOCKED. The ringed disc sits well inside the lit circle.', draw:() => scene(C, C.target, C.objs.find(o => o.pos === 'inside'))},
+    {text:'After you answer, there is one quick extra question about where a disc was. Here is a new table. Press Continue and the discs will vanish.', draw:() => scene(D, 0)},
+    {text:'One colour is shown here on the left. Click on the table where the centre of that disc was.', try:true},
+    {text:"Remember: your job is the blocked question. Put all your attention on getting it right. Try your best to get the color right and it's fine to just guess one. Next come four practice rounds: two at slow speed, then two at normal speed.", draw:() => scene(D, D.target)}
+  ];
+  for(let i=0; i<steps.length; ){
+    const st = steps[i], head = `${i+1} of ${steps.length}. `;
+    if(st.try){
+      REG = D.regs; current = {probe:P}; ghost = null; phase = 'probe'; drawProbe();
+      say(head + st.text, P.color); show('back','stop');
+      const r = await waitFor(['probe','nav']);
+      if(id !== runId) return false;
+      phase = 'tutorial';
+      if(typeof r === 'string'){ i += r === 'back' ? -1 : 1; continue; }
+      scene(D, 0, null, .3); drawObj(P);
+      ctx.save(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(P.x,P.y); ctx.lineTo(r.x,r.y); ctx.stroke();
+      ctx.setLineDash([4,4]); ctx.beginPath(); ctx.arc(r.x,r.y,RO,0,Math.PI*2); ctx.stroke(); ctx.restore();
+      say(head + 'The bright disc is where it really was. The dashed ring is your click.', P.color);
+      show('back','next','stop');
+      const dir = await waitFor('nav');
+      if(id !== runId) return false;
+      i += dir === 'back' ? -1 : 1;        // Back shows the table again, then you can retry the click
+      continue;
+    }
+    phase = 'tutorial'; st.draw(); say(head + st.text);
+    show(...(i ? ['back','next','stop'] : ['next','stop']));
+    const dir = await waitFor('nav');
+    if(id !== runId) return false;
+    i += dir === 'back' ? -1 : 1; if(i < 0) i = 0;
+  }
+  return true;
+}
+
+/* ---------- trials ---------- */
+async function runTrials(plan, o, id){
+  for(let i=0; i<plan.length; i++){
+    const tr = plan[i], L = tr.layout, T = tr.target, probe = tr.probe, truth = L.clear;
+    const expo = o.expo(i);
+    if(o.notes && o.notes[i]){            // an announcement page before this round
+      phase = 'pause'; drawTable(); label(o.notes[i].title, W/2, H/2);
+      say(o.notes[i].text); show('next','stop');
+      await waitFor('nav');
+      if(id !== runId) return false;
+    }
+    current = {probe}; REG = L.regs;
+    show('stop');
+
+    phase = 'cue'; drawTable(); drawRegions(T); say(`${o.name} ${i+1} of ${plan.length}${o.speed ? ', ' + o.speed(i) : ''}. The plate goes in the lit circle.`);
+    if(!await sleep(1200, id)) return false;
+    phase = 'fix'; drawTable(); drawRegions(0); say('Get ready.');
+    if(!await sleep(600, id)) return false;
+
+    phase = 'scene'; drawTable(); drawRegions(0); L.objs.forEach(ob => drawObj(ob)); say('');   // identical display whichever circle is the target
+    const tOn = performance.now();
+    if(!await sleep(expo, id)) return false;
+    phase = 'mask'; drawMask(); const shown = Math.round(performance.now() - tOn);
+    if(!await sleep(250, id)) return false;
+
+    phase = 'judge'; drawTable(); drawRegions(T);
+    say('Is the lit circle blocked?');
+    show('blocked','fits','stop');
+    const t0 = performance.now();
+    const respClear = await waitFor('judge');
+    if(id !== runId) return false;
+    const rt = Math.round(performance.now() - t0);
+
+    phase = 'probe'; ghost = null; drawProbe();
+    say('Click where the centre of this disc was.', probe.color);
+    show('stop');
+    const click = await waitFor('probe');
+    if(id !== runId) return false;
+    const err = dist(click, probe);
+    const nearest = L.objs.reduce((b,ob) => dist(click,ob) < dist(click,b) ? ob : b);   // which disc the click actually landed closest to
+    const f = v => v.toFixed(1);
+
+    rows.push({participant:session.code, set:session.set, phase:o.phase, trial:i+1, layout_id:tr.id, target:T, target_type:L.ttype, layout_types:L.types.join('|'), target_load:session.load,
+      truth_clear:+truth, resp_clear:+respClear, correct:+(respClear===truth), rt_ms:rt,
+      probe_pos:probe.pos, probe_tier:probe.tier, probe_blocker:+L.objs.some(ob => ob !== probe && ob.circle && ob.circle === probe.circle && ob.pos === 'inside'),
+      probe_circle:probe.circle, probe_at_target: probe.circle ? +(probe.circle===T) : 'NA',
+      probe_gap_px:f(probe.gap), probe_ecc_px:f(dist(probe,{x:W/2,y:H/2})), probe_x:f(probe.x), probe_y:f(probe.y), probe_color:probe.color,
+      click_x:f(click.x), click_y:f(click.y), error_px:f(err), miss:+(err > MISS), nearest_is_probe:+(nearest === probe), nearest_pos:nearest.pos, nearest_at_target:+(nearest.circle === T),
+      target_x:f(REG[T-1].x), target_y:f(REG[T-1].y), probe_cx: probe.circle ? f(REG[probe.circle-1].x) : 'NA', probe_cy: probe.circle ? f(REG[probe.circle-1].y) : 'NA',
+      region_r:RR, object_r:RO, exposure_ms:expo, exposure_shown_ms:shown, k:session.K, canvas_css_px:Math.round(cv.clientWidth),
+      regions:L.regs.map(r => f(r.x)+':'+f(r.y)).join('|'),
+      objects:L.objs.map(ob => [f(ob.x), f(ob.y), ob.pos, ob.circle, ob.tier, ob.color].join(':')).join('|'),
+      time_iso:new Date().toISOString(), attempt:o.attempt || 1});
+    renderData();
+
+    if(o.feedback){                         // feedback is about the blocked question only; the click is never judged
+      phase = 'debrief'; drawTable(); drawRegions(T); L.objs.forEach(ob => drawObj(ob));
+      L.objs.filter(ob => ob.circle === T && ob.gap < 0).forEach(drawRing);
+      say(`${respClear===truth ? 'Correct' : 'Not quite'}: the lit circle was ${truth ? 'not blocked. No disc touches it.' : 'blocked by the ringed disc.'}`);
+      show('next','stop');
+      await waitFor('nav');
+      if(id !== runId) return false;
+    }
+    if(o.breakAt && i+1 === o.breakAt && i+1 < plan.length){
+      const got = rows.filter(r => r.phase === o.phase && r.attempt === (o.attempt || 1) && r.correct).length;
+      phase = 'pause'; drawTable(); label(`Halfway. Blocked question: ${got} of ${i+1} correct so far.`, W/2, H/2);
+      say('Take a short break. Rest your eyes, then carry on.'); show('next','stop');
+      await waitFor('nav');
+      if(id !== runId) return false;
+    }
+  }
+  return true;
+}
+function drawProbe(){
+  drawTable(); drawRegions(0);
+  if(ghost) drawObj({x:ghost.x, y:ghost.y, color:current.probe.color}, .6);
+}
+
+async function start(){
+  let code;                                  // a fresh random ID for every run; nothing ties it to a person
+  try { code = 'P' + Array.from(crypto.getRandomValues(new Uint8Array(6)), b => (b % 36).toString(36)).join('').toUpperCase(); }
+  catch(e) { code = 'P' + Math.random().toString(36).slice(2,8).toUpperCase(); }
+  const id = ++runId;
+  $('btn-send').hidden = true; $('save-note').textContent = 'When you finish, a Send button appears here.';
+  const forced = /^#set-([1-4])$/.exec(location.hash), chosen = +$('set-set').value;
+  const set = forced ? +forced[1] : chosen || 1 + Math.floor(Math.random()*N_SETS);
+  const load = num('set-load', 4, 6, 5), K = Math.max(load+2, num('set-k', 6, 8, 8));
+  const n = num('set-trials', 11, 330, 33), nPrac = num('set-practice', 0, 4, 4), expo = num('set-expo', 50, 5000, 300);
+  session = {code, set, load, K, startedAt:new Date().toISOString(), complete:false};
+  rows.length = 0; renderData();
+  await enterFocus($('set-full').checked);
+  if(id !== runId) return;
+
+  if($('set-tutorial').checked && !await tutorial(id)) return;
+  for(let attempt = 1; nPrac; attempt++){
+    if(!await runTrials(buildPractice(nPrac, K, load, attempt), {name:'Practice', phase:'practice', attempt, feedback:true, expo:i => i < 2 ? Math.max(expo, 800) : expo, speed:i => i < 2 ? 'slow speed' : 'normal speed',
+      notes:{0:{title:'Practice: slow speed', text:'Practice starts now. The first two rounds run at slow speed. After each round you are told whether your blocked answer was right.'},
+             2:{title:'Practice: normal speed', text:'Now the discs flash at normal speed, the same as in the real rounds.'}}}, id)) return;
+    const got = rows.filter(r => r.phase === 'practice' && r.attempt === attempt && r.correct).length;
+    const pass = got >= Math.ceil(.75 * nPrac) || attempt >= 3;
+    phase = 'pause'; drawTable(); label(`Practice: ${got} of ${nPrac} blocked answers correct.`, W/2, H/2);
+    say(pass ? `Now the real thing: ${n} rounds, no feedback, one break halfway. Your score is the number of blocked answers you get right.`
+             : 'Let us practise once more. Keep your attention on one thing: is the lit circle blocked?');
+    show('next','stop');
+    await waitFor('nav');
+    if(id !== runId) return;
+    if(pass) break;
+  }
+  const done = await runTrials(buildMain(n, set, K, load), {name:'Round', phase:'main', feedback:$('set-debrief').checked, expo:() => expo, breakAt:Math.ceil(n/2)}, id);
+  if(!done) return;
+  session.complete = true;
+  finish();
+}
+function finish(){
+  phase = 'rest'; current = null; waiter = null; show();
+  const mainRows = rows.filter(r => r.phase === 'main'), any = mainRows.length > 0, score = mainRows.filter(r => r.correct).length;
+  exitFocus(); drawTable(); label(session && session.complete ? `All done. Blocked question: ${score} of ${mainRows.length} correct. Thank you!` : 'Stopped early.', W/2, H/2);
+  say(session && session.complete ? `All done. You got ${score} of ${mainRows.length} blocked answers right. Press Send results below.` : 'Stopped. Press Start to begin again.');
+  if(any){
+    $('save-note').textContent = session.complete ? 'Finished. Press the button to hand in your results.' : 'You stopped early. You can still send what you did, or start again.';
+    $('btn-send').hidden = false; $('btn-send').disabled = false;
+    setTimeout(() => { try { $('results').scrollIntoView({block:'center'}); $('btn-send').focus(); } catch(e) {} }, 500);
+  }
+}
+function quit(){ runId++; finish(); }
+
+/* ---------- input ---------- */
+function toCanvas(e){ const r = cv.getBoundingClientRect(); return {x:(e.clientX-r.left)*W/r.width, y:(e.clientY-r.top)*H/r.height}; }
+cv.addEventListener('pointermove', e => { if(phase==='probe'){ ghost = toCanvas(e); drawProbe(); } });
+cv.addEventListener('pointerleave', () => { if(phase==='probe'){ ghost = null; drawProbe(); } });
+cv.addEventListener('pointerup', e => { if(phase==='probe'){ const p = toCanvas(e); phase = 'wait'; resolve('probe', p); } });
+$('btn-start').addEventListener('click', start);
+btn.stop.addEventListener('click', quit);
+btn.fits.addEventListener('click', () => resolve('judge', true));
+btn.blocked.addEventListener('click', () => resolve('judge', false));
+btn.next.addEventListener('click', () => resolve('nav', 'next'));
+btn.back.addEventListener('click', () => resolve('nav', 'back'));
+document.addEventListener('keydown', e => {
+  if(e.target.matches('input,select,textarea')) return;
+  const k = e.key.toLowerCase();
+  if(['debrief','pause','tutorial'].includes(phase) && (k===' ' || k==='arrowright')){ e.preventDefault(); resolve('nav', 'next'); }
+  else if(phase==='tutorial' && k==='arrowleft') resolve('nav', 'back');
+});
+window.addEventListener('resize', () => { sizeStage(); if(phase==='rest' && !rows.length){ fitCanvas(); drawRest(); } });
+
+/* ---------- results: CSV, saving, experimenter summary ---------- */
+const COLS = ['participant','set','phase','trial','layout_id','target','target_type','layout_types','target_load','truth_clear','resp_clear','correct','rt_ms','probe_pos','probe_tier','probe_blocker','probe_circle','probe_at_target','probe_gap_px','probe_ecc_px','probe_x','probe_y','probe_color','click_x','click_y','error_px','miss','nearest_is_probe','nearest_pos','nearest_at_target','target_x','target_y','probe_cx','probe_cy','region_r','object_r','exposure_ms','exposure_shown_ms','k','canvas_css_px','regions','objects','time_iso','attempt'];
+const toCsv = (rs, header=true) => [...(header ? [COLS.join(',')] : []), ...rs.map(r => COLS.map(c => r[c]).join(','))].join('\n');
+const mean = a => a.reduce((s,v) => s+v, 0) / a.length;
+const median = a => { const b = a.slice().sort((x,y) => x-y); return b.length % 2 ? b[(b.length-1)/2] : (b[b.length/2-1] + b[b.length/2]) / 2; };
+const atT = r => +r.probe_at_target === 1;
+const CELLS = [
+  {label:'Edge object, nothing inside the target',            f:r => atT(r) && r.probe_pos==='boundary' && !+r.probe_blocker},
+  {label:'Edge object, another object already blocks',        f:r => atT(r) && r.probe_pos==='boundary' && +r.probe_blocker},
+  {label:'Object well inside the target',                     f:r => atT(r) && r.probe_pos==='inside'},
+  {label:'Nearby clear object, nothing inside the target',    f:r => atT(r) && r.probe_pos==='companion' && !+r.probe_blocker},
+  {label:'Nearby clear object, another object already blocks',f:r => atT(r) && r.probe_pos==='companion' && +r.probe_blocker},
+  {label:'Outside the target circle',                         f:r => !atT(r), other:true}
+];
+function renderData(){
+  $('csv').value = rows.length ? toCsv(rows) : '';
+  const main = rows.filter(r => r.phase === 'main'), n = main.length;
+  $('t-n').textContent = n;
+  $('t-acc').textContent = n ? Math.round(100*mean(main.map(r => r.correct))) + '%' : '–';
+  $('t-rt').textContent = n ? median(main.map(r => r.rt_ms)).toFixed(0) + ' ms' : '–';
+  const stats = CELLS.map(c => { const rs = main.filter(c.f), hit = rs.filter(r => !r.miss).map(r => +r.error_px);
+    return {...c, n:rs.length, k:rs.length - hit.length, med: hit.length ? median(hit) : null}; });
+  const pool = idx => { const k = idx.reduce((t,i) => t+stats[i].k, 0), m = idx.reduce((t,i) => t+stats[i].n, 0); return m ? {k, m, p:k/m} : null; };
+  const all = pool([0,1,2,3,4]), no = pool([0,3]), yes = pool([1,4]);
+  $('t-edge').textContent = all ? `${all.k} / ${all.m}` : '–';
+  $('t-inside').textContent = (no && yes) ? ((yes.p-no.p) >= 0 ? '+' : '') + Math.round(100*(yes.p-no.p)) + ' pts' : '–';
+  const bars = $('bars'); bars.textContent = '';
+  for(const s of stats){
+    const name = document.createElement('span'); name.textContent = s.label;
+    const track = document.createElement('div'); track.className = 'track';
+    const fill = document.createElement('div'); fill.className = 'fill' + (s.other ? ' other' : ''); fill.style.width = (s.n ? 100*s.k/s.n : 0) + '%';
+    track.appendChild(fill);
+    const val = document.createElement('span'); val.className = 'val';
+    val.textContent = !s.n ? 'no trials yet' : `missed ${s.k}/${s.n}` + (s.med === null ? '' : ` · ${s.med.toFixed(0)} px when placed`);
+    bars.append(name, track, val);
+  }
+}
+async function copyText(text, noteEl, fallbackEl){
+  try { await navigator.clipboard.writeText(text); noteEl.textContent = 'Copied.'; }
+  catch { if(fallbackEl){ fallbackEl.select(); noteEl.textContent = 'Copy was blocked. The text is selected: press Ctrl/Cmd+C.'; } else noteEl.textContent = 'Copy was blocked by the browser.'; }
+}
+$('btn-copy').addEventListener('click', () => copyText($('csv').value, $('copy-note'), $('csv')));
+
+// Sending: one POST to the Apps Script endpoint. The body is sent as text/plain so the browser makes no CORS pre-flight request.
+// The script ignores a run whose random ID it already holds, so pressing Send twice never stores a run twice.
+async function save(){
+  const note = $('save-note'), send = $('btn-send');
+  if(!ENDPOINT){ note.textContent = 'This copy of the task has no place to send results to yet. (Researcher: set ENDPOINT at the top of the script.)'; return; }
+  send.disabled = true; note.textContent = 'Sending…';
+  const body = JSON.stringify({id:session.code, cols:COLS, rows:rows.map(r => COLS.map(c => r[c]))});
+  const opts = {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body};
+  let ok = false;
+  try { const res = await fetch(ENDPOINT, {...opts, redirect:'follow'}); const j = await res.json(); ok = !!(j && j.ok); }
+  catch(e) {
+    // The reply could not be read (some browsers block it). Send once more without asking to read the reply.
+    try { await fetch(ENDPOINT, {...opts, mode:'no-cors'}); ok = true; } catch(e2) { ok = false; }
+  }
+  if(ok){ note.textContent = 'Sent. Thank you! You can close this page.'; send.hidden = true; }
+  else { note.textContent = 'Sending did not work. Check your internet connection, then press Send results again.'; send.disabled = false; }
+}
+$('btn-send').addEventListener('click', save);
+
+/* ---------- experimenter panel: add #experimenter to the address to see it ---------- */
+if(location.hash === '#experimenter') $('owner').hidden = false;
+
+fitCanvas(); drawRest(); renderData(); show();
+})();
+</script>
+</body>
+</html>
