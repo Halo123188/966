@@ -61,6 +61,7 @@ header p{margin:0;color:var(--muted);max-width:70ch}
       <button class="primary" id="btn-next" type="button" hidden>Continue <kbd>Space</kbd></button>
       <button id="btn-blocked" type="button" hidden>Blocked</button>
       <button id="btn-fits" type="button" hidden>Not blocked</button>
+      <button class="primary" id="btn-send-fs" type="button" hidden>Send results</button>
       <button id="btn-stop" type="button" hidden>Quit</button>
     </div>
   </div>
@@ -165,7 +166,7 @@ const PALETTE = ['#E3172B','#1B4FD8','#FFE21A','#12A150','#1A1A1A','#8E2FD6','#F
 const $ = id => document.getElementById(id);
 const cv = $('cv'), ctx = cv.getContext('2d'), stage = document.querySelector('.stage');
 const promptText = $('prompt-text'), swatch = $('swatch');
-const btn = {back:$('btn-back'), next:$('btn-next'), fits:$('btn-fits'), blocked:$('btn-blocked'), stop:$('btn-stop')};
+const btn = {back:$('btn-back'), next:$('btn-next'), fits:$('btn-fits'), blocked:$('btn-blocked'), send:$('btn-send-fs'), stop:$('btn-stop')};
 
 /* ---------- random numbers: layouts come from a seeded generator so a trial set is the same for everyone ---------- */
 function mulberry32(a){ return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -495,14 +496,34 @@ async function start(){
   const done = await runTrials(buildMain(n, set, K, load), {name:'Round', phase:'main', feedback:$('set-debrief').checked, expo:() => expo, breakAt:Math.ceil(n/2)}, id);
   if(!done) return;
   session.complete = true;
+  // Hand in the results before leaving full screen, so nobody forgets.
+  const mainRows = rows.filter(r => r.phase === 'main'), score = mainRows.filter(r => r.correct).length;
+  phase = 'end'; drawTable(); label(`All done. Blocked question: ${score} of ${mainRows.length} correct.`, W/2, H/2);
+  say('All done, thank you! Press Send results to hand in your answers. They are stored under a random ID, with nothing that identifies you.');
+  show('send','stop');
+  for(;;){
+    await waitFor('send');
+    if(id !== runId) return;
+    btn.send.disabled = true; say('Sending…');
+    const ok = await sendResults();
+    btn.send.disabled = false;
+    if(id !== runId) return;
+    if(ok){ session.sent = true; break; }
+    say(sendFailText());
+  }
+  phase = 'pause'; drawTable(); label('Sent. Thank you!', W/2, H/2);
+  say('Your results were sent. Press Continue to leave full screen.'); show('next');
+  await waitFor('nav');
+  if(id !== runId) return;
   finish();
 }
 function finish(){
   phase = 'rest'; current = null; waiter = null; show();
   const mainRows = rows.filter(r => r.phase === 'main'), any = mainRows.length > 0, score = mainRows.filter(r => r.correct).length;
   exitFocus(); drawTable(); label(session && session.complete ? `All done. Blocked question: ${score} of ${mainRows.length} correct. Thank you!` : 'Stopped early.', W/2, H/2);
-  say(session && session.complete ? `All done. You got ${score} of ${mainRows.length} blocked answers right. Press Send results below.` : 'Stopped. Press Start to begin again.');
-  if(any){
+  say(session && session.sent ? 'All done. Your results were sent. Thank you!' : session && session.complete ? `All done. You got ${score} of ${mainRows.length} blocked answers right. Press Send results below.` : 'Stopped. Press Start to begin again.');
+  if(any && session.sent){ $('save-note').textContent = 'Sent. Thank you! You can close this page.'; $('btn-send').hidden = true; }
+  else if(any){
     $('save-note').textContent = session.complete ? 'Finished. Press the button to hand in your results.' : 'You stopped early. You can still send what you did, or start again.';
     $('btn-send').hidden = false; $('btn-send').disabled = false;
     setTimeout(() => { try { $('results').scrollIntoView({block:'center'}); $('btn-send').focus(); } catch(e) {} }, 500);
@@ -520,6 +541,7 @@ btn.stop.addEventListener('click', quit);
 btn.fits.addEventListener('click', () => resolve('judge', true));
 btn.blocked.addEventListener('click', () => resolve('judge', false));
 btn.next.addEventListener('click', () => resolve('nav', 'next'));
+btn.send.addEventListener('click', () => resolve('send', true));
 btn.back.addEventListener('click', () => resolve('nav', 'back'));
 document.addEventListener('keydown', e => {
   if(e.target.matches('input,select,textarea')) return;
@@ -574,20 +596,25 @@ $('btn-copy').addEventListener('click', () => copyText($('csv').value, $('copy-n
 
 // Sending: one POST to the Apps Script endpoint. The body is sent as text/plain so the browser makes no CORS pre-flight request.
 // The script ignores a run whose random ID it already holds, so pressing Send twice never stores a run twice.
-async function save(){
-  const note = $('save-note'), send = $('btn-send');
-  if(!ENDPOINT){ note.textContent = 'This copy of the task has no place to send results to yet. (Researcher: set ENDPOINT at the top of the script.)'; return; }
-  send.disabled = true; note.textContent = 'Sending…';
+// One POST to the Apps Script endpoint. The body is sent as text/plain so the browser makes no CORS pre-flight request.
+// The script ignores a run whose random ID it already holds, so sending twice never stores a run twice.
+async function sendResults(){
+  if(!ENDPOINT) return false;
   const body = JSON.stringify({id:session.code, cols:COLS, rows:rows.map(r => COLS.map(c => r[c]))});
   const opts = {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body};
-  let ok = false;
-  try { const res = await fetch(ENDPOINT, {...opts, redirect:'follow'}); const j = await res.json(); ok = !!(j && j.ok); }
+  try { const res = await fetch(ENDPOINT, {...opts, redirect:'follow'}); const j = await res.json(); return !!(j && j.ok); }
   catch(e) {
     // The reply could not be read (some browsers block it). Send once more without asking to read the reply.
-    try { await fetch(ENDPOINT, {...opts, mode:'no-cors'}); ok = true; } catch(e2) { ok = false; }
+    try { await fetch(ENDPOINT, {...opts, mode:'no-cors'}); return true; } catch(e2) { return false; }
   }
-  if(ok){ note.textContent = 'Sent. Thank you! You can close this page.'; send.hidden = true; }
-  else { note.textContent = 'Sending did not work. Check your internet connection, then press Send results again.'; send.disabled = false; }
+}
+const sendFailText = () => ENDPOINT ? 'Sending did not work. Check your internet connection, then press Send results again.'
+                                    : 'This copy of the task has no place to send results to yet. (Researcher: set ENDPOINT at the top of the script.)';
+async function save(){            // the Send button below the table: only needed when a run was stopped early or sending failed
+  const note = $('save-note'), send = $('btn-send');
+  send.disabled = true; note.textContent = 'Sending…';
+  if(await sendResults()){ session.sent = true; note.textContent = 'Sent. Thank you! You can close this page.'; send.hidden = true; }
+  else { note.textContent = sendFailText(); send.disabled = false; }
 }
 $('btn-send').addEventListener('click', save);
 
