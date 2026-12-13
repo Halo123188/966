@@ -2,7 +2,7 @@
 #
 # A model is one choice of allocation rule x initial guess x update rule.
 # A candidate is a model with one setting of its fitted simulation parameters; fitting a
-# model means choosing among its candidates (the read-out's parameters are fitted on top).
+# model means choosing among its candidates (the prediction's parameters are fitted on top).
 
 # ---------- fixed for every model ----------
 const N_PARTICLES = 10

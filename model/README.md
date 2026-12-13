@@ -5,7 +5,7 @@ Participants see a scene of coloured objects and three dashed circles, judge whe
 target circle is clear or blocked, and then click where one probed object was.
 
 The model perceives a scene with a particle belief that is refined by a limited number of
-moves. An allocation rule decides which objects get the moves. Two read-outs turn a
+moves. An allocation rule decides which objects get the moves. The prediction step turns a
 simulated trial into responses: the particles give the blocked / clear judgment, and the
 click is predicted either from the particles directly or from whether the probed object was
 remembered, which depends on the moves it received.
@@ -27,7 +27,7 @@ include("model/src/Model.jl")
 
 data = load_human_data()                              # data/human_trials.csv + data/scenes.csv
 candidates = model_candidates("threat", "6A same spread", "shrink by factor")
-result = evaluate_model(candidates, data)             # cross-validated, both read-outs
+result = evaluate_model(candidates, data)             # cross-validated, both predictions
 total_score(result["remember"])                       # held-out log-likelihood
 ```
 
@@ -51,18 +51,18 @@ with its own random seed, so the results do not depend on the number of threads.
 | | `proximity.jl` | objects near the target circle's centre / edge |
 | | `task_directed.jl` | objects whose moves change the answer |
 | | `threat.jl` | objects that overlap the target circle in many particles |
-| `readout/` | `judgment.jl` | P(answer clear) = share of particles in which the circle is clear |
+| `prediction/` | `judgment.jl` | P(answer clear) = share of particles in which the circle is clear |
 | | `particle_click.jl` | baseline: the click is where a random particle puts the object |
-| | `remember_click.jl` | the remember read-out (below) and its maximum-likelihood fit |
+| | `remember_click.jl` | the remember prediction (below) and its maximum-likelihood fit |
 | `fitting/` | `human_data.jl` | reads the human trials and applies the inclusion criteria |
 | | `cross_validation.jl` | folds by scene, paired differences with standard errors over scenes |
 | | `model_grid.jl` | the rules, initial guesses and update rules, and the parameter grids |
-| | `evaluate.jl` | scores a model: simulate every candidate, fit the read-out, cross-validate |
+| | `evaluate.jl` | scores a model: simulate every candidate, fit the prediction, cross-validate |
 
 A new allocation rule is a new file in `allocation/` with a subtype of `AllocationRule` and a
 `split_extra_moves` method, added to `Model.jl` and to `allocation_options()` in `model_grid.jl`.
 
-## The remember read-out
+## The remember prediction
 
 - An object that received *m* moves is remembered with probability 1 − exp(−*m*/`tau`).
 - A remembered object is clicked with Gaussian error (`remembered_click_sd`), with a category
@@ -94,7 +94,7 @@ shrink factor 0.9, "near" = 45 px for 6C.
 
 Every candidate is simulated 60 times per scene. The score is the held-out log-likelihood of
 the judgment plus the log density of the click. The scenes are split into 5 folds, and the
-candidate and read-out parameters are chosen on the other 4 folds. This is averaged over 5
+candidate and prediction parameters are chosen on the other 4 folds. This is averaged over 5
 random splits. `evaluate_model(...; top_k = 30)` first fits every candidate once on all
 trials and cross-validates only the best 30.
 

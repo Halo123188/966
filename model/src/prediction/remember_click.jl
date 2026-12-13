@@ -1,4 +1,4 @@
-# Remember read-out. The judgment and the later click are not read from the same thing: the
+# Remember prediction. The judgment and the later click are not read from the same thing: the
 # particles give the judgment, while the click depends on whether the probed object was
 # remembered, and how likely that is depends on how much computation (moves) it received.
 #

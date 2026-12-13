@@ -1,4 +1,4 @@
-# Particle read-out (the baseline): the click is where a random particle puts the probed
+# Particle prediction (the baseline): the click is where a random particle puts the probed
 # object. Its density is a mixture of Gaussians (sd fitted) at every simulated particle's
 # guess of the probed object, plus a fitted share of clicks anywhere on the canvas.
 # The two parameters are fitted on a grid (40 sds, log-spaced 3-300 px; 120 shares on the
@@ -13,7 +13,7 @@ const PARTICLE_CLICK_SDS = exp.(range(log(3.0), log(300.0), length = 40))
 const ANYWHERE_SHARES = expit.(range(-8.0, 3.0, length = 120))
 
 """
-The part of the particle read-out's density that does not depend on the fitted share:
+The part of the particle prediction's density that does not depend on the fitted share:
 mixture_density[t, i] = density of trial t's click under a Gaussian with sd
 PARTICLE_CLICK_SDS[i] around each simulated particle's guess of the probed object,
 averaged over all particles of all simulated trials.

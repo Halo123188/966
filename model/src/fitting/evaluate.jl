@@ -2,51 +2,51 @@
 #
 # Every candidate is simulated once (N_SIMS simulated trials per scene, the same random
 # numbers for every candidate). For every fold of every fold seed, the candidate and the
-# read-out's parameters are chosen on the training folds by judgment + click log-likelihood,
-# and the held-out fold is scored. Read-outs: "remember" (readout/remember_click.jl) and
-# "particle" (readout/particle_click.jl); the judgment is the same for both.
+# prediction's parameters are chosen on the training folds by judgment + click log-likelihood,
+# and the held-out fold is scored. Predictions: "remember" (prediction/remember_click.jl) and
+# "particle" (prediction/particle_click.jl); the judgment is the same for both.
 
 const N_SIMS = 60
 const FOLD_SEEDS = 1:5
 "With screening, only the TOP_K candidates of a model (by the fit on all trials) are cross-validated."
 const TOP_K = 30
-const READOUTS = ("remember", "particle")
+const PREDICTIONS = ("remember", "particle")
 
 simulate_candidate(candidate::Candidate, data::HumanData; keep_guesses::Bool = false) =
     simulate_scenes(candidate.model, data.scenes, candidate.scene_params; n_sims = N_SIMS, seed = 1,
                     keep_guesses = keep_guesses, threaded = false)
 
-"One candidate's scores under one read-out."
-struct ReadoutScores
-    "training_fit[seed, fold]: judgment + click log-likelihood on the training folds, read-out fitted there"
+"One candidate's scores under one prediction."
+struct PredictionScores
+    "training_fit[seed, fold]: judgment + click log-likelihood on the training folds, prediction fitted there"
     training_fit::Matrix{Float64}
-    "heldout_click[seed][t]: log density of trial t's click, read-out fitted without t's fold"
+    "heldout_click[seed][t]: log density of trial t's click, prediction fitted without t's fold"
     heldout_click::Vector{Vector{Float64}}
-    "judgment + click log-likelihood on all trials, read-out fitted on all trials"
+    "judgment + click log-likelihood on all trials, prediction fitted on all trials"
     full_fit::Float64
-    "the read-out parameters fitted on all trials, as text"
+    "the prediction parameters fitted on all trials, as text"
     full_fit_params::String
 end
 
 struct CandidateScores
     "log-likelihood of every trial's judgment (nothing is fitted after the simulation)"
     judgment::Vector{Float64}
-    "per read-out, in the order of `readouts`"
-    readouts::Vector{ReadoutScores}
+    "per prediction, in the order of `predictions`"
+    predictions::Vector{PredictionScores}
 end
 
 function score_candidate(candidate::Candidate, data::HumanData, geometry::ClickGeometry,
-                         fold_splits::Vector{Folds}, readouts)
+                         fold_splits::Vector{Folds}, predictions)
     n_trials = length(data.trials)
-    simulations = simulate_candidate(candidate, data; keep_guesses = "particle" in readouts)
+    simulations = simulate_candidate(candidate, data; keep_guesses = "particle" in predictions)
     judgment = judgment_log_likelihoods(data, simulations)
-    particle_clicks = "particle" in readouts ? ParticleClicks(data, simulations) : nothing
-    readout_scores = ReadoutScores[]
-    for readout in readouts
+    particle_clicks = "particle" in predictions ? ParticleClicks(data, simulations) : nothing
+    prediction_scores = PredictionScores[]
+    for prediction in predictions
         training_fit = zeros(length(fold_splits), fold_splits[1].n_folds)
         heldout_click = [zeros(n_trials) for _ in fold_splits]
         densities = zeros(n_trials)
-        if readout == "remember"
+        if prediction == "remember"
             params_all, click_fit_all = fit_remember(RememberParams(), data, geometry, simulations, 1:n_trials)
             full_fit_params = describe(params_all)
         else
@@ -56,7 +56,7 @@ function score_candidate(candidate::Candidate, data::HumanData, geometry::ClickG
         for (split_index, folds) in enumerate(fold_splits), fold = 1:folds.n_folds
             test = test_trials(folds, fold)
             training = training_trials(folds, fold)
-            if readout == "remember"
+            if prediction == "remember"
                 # start from the fit on all trials: faster, and the same optimum
                 params, click_fit = fit_remember(params_all, data, geometry, simulations, training; max_evals = 300)
                 click_density!(densities, params, data, geometry, simulations, test)
@@ -71,28 +71,28 @@ function score_candidate(candidate::Candidate, data::HumanData, geometry::ClickG
                 heldout_click[split_index][t] = log(densities[t])
             end
         end
-        push!(readout_scores, ReadoutScores(training_fit, heldout_click, click_fit_all + sum(judgment), full_fit_params))
+        push!(prediction_scores, PredictionScores(training_fit, heldout_click, click_fit_all + sum(judgment), full_fit_params))
     end
-    return CandidateScores(judgment, readout_scores)
+    return CandidateScores(judgment, prediction_scores)
 end
 
 """
-Score one model (all its candidates) with each of `readouts`. Returns a Dict readout =>
+Score one model (all its candidates) with each of `predictions`. Returns a Dict prediction =>
     judgment, click     per fold seed: the held-out score of every trial
     best_label          the candidate that fits all trials best
-    best_click_params   its fitted read-out parameters
+    best_click_params   its fitted prediction parameters
     best_full_fit       its judgment + click log-likelihood on all trials
     worst_rank_chosen   with screening: the worst screening rank of any candidate a fold chose
-With `top_k`, all candidates are first fitted once on all trials (remember read-out only) and
+With `top_k`, all candidates are first fitted once on all trials (remember prediction only) and
 only the best `top_k` are cross-validated; `worst_rank_chosen` well below `top_k` shows that
 this changed nothing.
 """
-function evaluate_model(candidates::Vector{Candidate}, data::HumanData; readouts = READOUTS,
+function evaluate_model(candidates::Vector{Candidate}, data::HumanData; predictions = PREDICTIONS,
                         fold_seeds = FOLD_SEEDS, top_k = nothing)
     geometry = ClickGeometry(data)
     fold_splits = [Folds(data; seed = seed) for seed in fold_seeds]
     if top_k !== nothing && length(candidates) > top_k
-        collect(readouts) == ["remember"] || error("screening is only implemented for the remember read-out")
+        collect(predictions) == ["remember"] || error("screening is only implemented for the remember prediction")
         screening_fit = zeros(length(candidates))
         Threads.@threads :dynamic for c in eachindex(candidates)
             simulations = simulate_candidate(candidates[c], data)
@@ -103,25 +103,25 @@ function evaluate_model(candidates::Vector{Candidate}, data::HumanData; readouts
     end
     scores = Vector{CandidateScores}(undef, length(candidates))
     Threads.@threads :dynamic for c in eachindex(candidates)
-        scores[c] = score_candidate(candidates[c], data, geometry, fold_splits, readouts)
+        scores[c] = score_candidate(candidates[c], data, geometry, fold_splits, predictions)
     end
     n_trials = length(data.trials)
     results = Dict{String, Any}()
-    for (r, readout) in enumerate(readouts)
+    for (r, prediction) in enumerate(predictions)
         chosen_ranks = Int[]
         judgment = [zeros(n_trials) for _ in fold_splits]
         click = [zeros(n_trials) for _ in fold_splits]
         for (split_index, folds) in enumerate(fold_splits), fold = 1:folds.n_folds
-            chosen = argmax([candidate_scores.readouts[r].training_fit[split_index, fold] for candidate_scores in scores])
+            chosen = argmax([candidate_scores.predictions[r].training_fit[split_index, fold] for candidate_scores in scores])
             push!(chosen_ranks, chosen)
             test = test_trials(folds, fold)
             judgment[split_index][test] .= scores[chosen].judgment[test]
-            click[split_index][test] .= scores[chosen].readouts[r].heldout_click[split_index][test]
+            click[split_index][test] .= scores[chosen].predictions[r].heldout_click[split_index][test]
         end
-        best = argmax([candidate_scores.readouts[r].full_fit for candidate_scores in scores])
-        results[readout] = (judgment = judgment, click = click, best_label = candidates[best].label,
-                            best_click_params = scores[best].readouts[r].full_fit_params,
-                            best_full_fit = scores[best].readouts[r].full_fit,
+        best = argmax([candidate_scores.predictions[r].full_fit for candidate_scores in scores])
+        results[prediction] = (judgment = judgment, click = click, best_label = candidates[best].label,
+                            best_click_params = scores[best].predictions[r].full_fit_params,
+                            best_full_fit = scores[best].predictions[r].full_fit,
                             worst_rank_chosen = maximum(chosen_ranks))
     end
     return results

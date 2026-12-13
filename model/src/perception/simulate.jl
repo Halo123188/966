@@ -1,8 +1,8 @@
 # Simulated trials. Every simulated trial starts from new noisy readings and runs the whole
-# inference again. From each one, what the read-outs need is kept:
+# inference again. From each one, what the predictions need is kept:
 #   the share of particles that say "clear"          (judgment)
-#   the moves spent on every object                  (remember read-out)
-#   every particle's final guess of every object     (particle read-out; optional)
+#   the moves spent on every object                  (remember prediction)
+#   every particle's final guess of every object     (particle prediction; optional)
 
 struct SceneSimulations
     "share_clear[sim]: share of particles that say clear at the end of simulated trial `sim`"

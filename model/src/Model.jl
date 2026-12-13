@@ -32,9 +32,9 @@ include("perception/simulate.jl")
 include("fitting/human_data.jl")
 
 # from a simulated trial to the responses
-include("readout/judgment.jl")
-include("readout/particle_click.jl")
-include("readout/remember_click.jl")
+include("prediction/judgment.jl")
+include("prediction/particle_click.jl")
+include("prediction/remember_click.jl")
 
 # comparison with the human data
 include("fitting/cross_validation.jl")
