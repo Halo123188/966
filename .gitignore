@@ -1,0 +1,11 @@
+.DS_Store
+*.zip
+
+# model: only src/, data/, Project.toml and README.md are shared
+model/lab/
+model/results/
+model/test/
+model/scripts/
+model/setup.jl
+model/Manifest.toml
+model/DECISIONS.md
