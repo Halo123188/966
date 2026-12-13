@@ -14,17 +14,17 @@ end
 
 function split_extra_moves(rule::ProximityToCenter, relevance::TaskRelevance, particles,
                            circle_center::Point, scene_params::SceneParams, budget::MoveBudget)
-    n = length(relevance.log_relevance)
-    distance_to_center = [norm(mean_position(particles, k) - circle_center) for k = 1:n]
+    n_objects = length(relevance.log_relevance)
+    distance_to_center = [norm(mean_position(particles, k) - circle_center) for k = 1:n_objects]
     return (budget.extra_moves, softmax(-distance_to_center, rule.temperature))
 end
 
 function split_extra_moves(rule::ProximityToEdge, relevance::TaskRelevance, particles,
                            circle_center::Point, scene_params::SceneParams, budget::MoveBudget)
-    n = length(relevance.log_relevance)
+    n_objects = length(relevance.log_relevance)
     # distance between the object's edge and the circle's edge, the same inside and outside
     distance_to_edge = [abs(edge_gap(mean_position(particles, k), circle_center, scene_params))
-                        for k = 1:n]
+                        for k = 1:n_objects]
     return (budget.extra_moves, softmax(-distance_to_edge, rule.temperature))
 end
 

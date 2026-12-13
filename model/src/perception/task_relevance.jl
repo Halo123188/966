@@ -39,8 +39,8 @@ perceptual_impact(log_accept_ratio::Float64) = min(log_accept_ratio, 0.0)
 
 "log(exp(a) + exp(b)), safe when either is -Inf."
 function logaddexp(a::Float64, b::Float64)
-    m = max(a, b)
-    m == -Inf ? -Inf : m + log(exp(a - m) + exp(b - m))
+    largest = max(a, b)
+    largest == -Inf ? -Inf : largest + log(exp(a - largest) + exp(b - largest))
 end
 
 "Add the impact of one proposed move on object k."

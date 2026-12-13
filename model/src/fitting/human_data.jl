@@ -49,7 +49,7 @@ blocked / clear answers (a participant who guesses reaches 22 of 33 about 4% of 
 """
 function load_trials(path::AbstractString, scenes::Vector{Scene};
                      min_trials::Int = 33, min_correct::Int = 22)
-    scene_by_id = Dict(s.layout_id => s for s in scenes)
+    scene_by_id = Dict(scene.layout_id => scene for scene in scenes)
     lines = readlines(path)
     header = split(lines[1], ',')
     column(name) = findfirst(==(name), header)
@@ -62,39 +62,39 @@ function load_trials(path::AbstractString, scenes::Vector{Scene};
         scene = scene_by_id[fields[column("layout_id")]]
         probe_position = Point(parse(Float64, fields[column("probe_x")]),
                                parse(Float64, fields[column("probe_y")]))
-        k = argmin([norm(o - probe_position) for o in scene.objects])
+        probed = argmin([norm(object - probe_position) for object in scene.objects])
         click = Point(parse(Float64, fields[column("click_x")]), parse(Float64, fields[column("click_y")]))
         click_error = parse(Float64, fields[column("error_px")])
         # the click must reproduce the recorded error
-        abs(norm(click - scene.objects[k]) - click_error) < 1.0 ||
+        abs(norm(click - scene.objects[probed]) - click_error) < 1.0 ||
             error("click does not match error_px for ", fields[column("participant")], " ", scene.layout_id)
         answered_clear = fields[column("resp_clear")] == "1"
         push!(trials, HumanTrial(String(fields[column("participant")]), scene.layout_id,
                                  answered_clear, answered_clear == scene.truly_clear,
-                                 k, click, click_error, probe_category(scene, k)))
+                                 probed, click, click_error, probe_category(scene, probed)))
     end
     n_trials = Dict{String, Int}(); n_correct = Dict{String, Int}()
-    for t in trials
-        n_trials[t.participant] = get(n_trials, t.participant, 0) + 1
-        n_correct[t.participant] = get(n_correct, t.participant, 0) + t.judged_correctly
+    for trial in trials
+        n_trials[trial.participant] = get(n_trials, trial.participant, 0) + 1
+        n_correct[trial.participant] = get(n_correct, trial.participant, 0) + trial.judged_correctly
     end
-    return [t for t in trials
-            if n_trials[t.participant] >= min_trials && n_correct[t.participant] >= min_correct]
+    return [trial for trial in trials
+            if n_trials[trial.participant] >= min_trials && n_correct[trial.participant] >= min_correct]
 end
 
 "The kept trials and the scenes they use."
-struct Data
+struct HumanData
     scenes::Vector{Scene}
     trials::Vector{HumanTrial}
     "index into `scenes` for every trial"
     scene_of_trial::Vector{Int}
 end
 
-function load_data(path::AbstractString = HUMAN_TRIALS_PATH; scenes_path::AbstractString = SCENES_PATH)
+function load_human_data(path::AbstractString = HUMAN_TRIALS_PATH; scenes_path::AbstractString = SCENES_PATH)
     all_scenes = load_scenes(scenes_path)
     trials = load_trials(path, all_scenes)
-    used = Set(t.layout_id for t in trials)
-    scenes = [s for s in all_scenes if s.layout_id in used]
-    index_of = Dict(s.layout_id => i for (i, s) in enumerate(scenes))
-    return Data(scenes, trials, [index_of[t.layout_id] for t in trials])
+    used_ids = Set(trial.layout_id for trial in trials)
+    scenes = [scene for scene in all_scenes if scene.layout_id in used_ids]
+    scene_index = Dict(scene.layout_id => i for (i, scene) in enumerate(scenes))
+    return HumanData(scenes, trials, [scene_index[trial.layout_id] for trial in trials])
 end

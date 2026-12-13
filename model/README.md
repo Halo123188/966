@@ -25,7 +25,7 @@ julia --project=model -e 'using Pkg; Pkg.instantiate()'
 ```julia
 include("model/src/Model.jl")
 
-data = load_data()                                    # data/human_trials.csv + data/scenes.csv
+data = load_human_data()                              # data/human_trials.csv + data/scenes.csv
 candidates = model_candidates("threat", "6A same spread", "shrink by factor")
 result = evaluate_model(candidates, data)             # cross-validated, both read-outs
 total_score(result["remember"])                       # held-out log-likelihood
@@ -64,17 +64,17 @@ A new allocation rule is a new file in `allocation/` with a subtype of `Allocati
 
 ## The remember read-out
 
-- An object that received *m* moves is remembered with probability 1 − exp(−*m*/τ).
-- A remembered object is clicked with Gaussian error (`memory_noise`), with a category
-  adjustment at the target circle's edge (Huttenlocher, Hedges & Duncan 1991).
+- An object that received *m* moves is remembered with probability 1 − exp(−*m*/`tau`).
+- A remembered object is clicked with Gaussian error (`remembered_click_sd`), with a category
+  adjustment at the target circle's edge (`edge_category_weight`; Huttenlocher, Hedges &
+  Duncan 1991).
 - An object that is not remembered is guessed from a rough map of where objects were,
-  without colours. With probability `swap` the click goes to one of the places on that map
-  (sd `swap_noise`); places near the target circle are more likely (`swap_by_centre`), and so
-  are places that are not remembered as another colour. Otherwise the click is anywhere on
-  the canvas.
+  without colours. With probability `map_guess_share` the click goes to one of the places on
+  that map (sd `map_guess_sd`). Places near the target circle are more likely
+  (`map_centre_preference`), and places remembered as another colour are less likely.
+  Otherwise the click is anywhere on the canvas.
 
-Fitted read-out parameters: `tau`, `memory_noise`, `swap`, `swap_noise`, `swap_by_centre`,
-`category`.
+These six parameters are fitted by maximum likelihood (`fit_remember`).
 
 ## Fitting
 

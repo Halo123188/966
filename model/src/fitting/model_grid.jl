@@ -21,19 +21,19 @@ const SPREAD_PER_PX_GRID = (0.25, 0.5, 1.0, 1.5)              # px per px   (6D)
 "Every allocation rule with the settings tried for it: name => rules."
 allocation_options() = [
     "uniform"                     => [Uniform()],
-    "proximity to centre"         => [ProximityToCenter(t) for t in (15.0, 25.0, 40.0, 60.0)],
-    "proximity to edge"           => [ProximityToEdge(t) for t in (25.0, 60.0, 120.0)],
-    "task-directed, saves moves"  => [TaskDirected(t, false) for t in (0.5, 1.0, 2.0)],
-    "task-directed, equal budget" => [TaskDirected(t, true) for t in (0.5, 1.0, 2.0)],
-    "threat"                      => [Threat(t, f) for t in (0.5, 1.0, 2.0) for f in (0.02, 0.05, 0.2)],
+    "proximity to centre"         => [ProximityToCenter(temperature) for temperature in (15.0, 25.0, 40.0, 60.0)],
+    "proximity to edge"           => [ProximityToEdge(temperature) for temperature in (25.0, 60.0, 120.0)],
+    "task-directed, saves moves"  => [TaskDirected(temperature, false) for temperature in (0.5, 1.0, 2.0)],
+    "task-directed, equal budget" => [TaskDirected(temperature, true) for temperature in (0.5, 1.0, 2.0)],
+    "threat"                      => [Threat(temperature, floor_share) for temperature in (0.5, 1.0, 2.0) for floor_share in (0.02, 0.05, 0.2)],
 ]
 
 "Every initial guess with the spreads tried for it: name => initial guesses."
 initial_guess_options() = [
-    "6A same spread"                => [SameSpread(s) for s in INITIAL_SPREAD_GRID],
+    "6A same spread"                => [SameSpread(spread) for spread in INITIAL_SPREAD_GRID],
     "6B anywhere on canvas"         => [AnywhereOnCanvas()],
-    "6C near seen, far guessed"     => [NearSeenFarGuessed(s, NEAR_DISTANCE) for s in INITIAL_SPREAD_GRID],
-    "6D spread grows with distance" => [SpreadGrowsWithDistance(c) for c in SPREAD_PER_PX_GRID],
+    "6C near seen, far guessed"     => [NearSeenFarGuessed(spread, NEAR_DISTANCE) for spread in INITIAL_SPREAD_GRID],
+    "6D spread grows with distance" => [SpreadGrowsWithDistance(spread_per_px) for spread_per_px in SPREAD_PER_PX_GRID],
 ]
 
 "Every update rule (none has a fitted parameter): name => rule."
@@ -43,7 +43,7 @@ update_options() = [
     "shrink like averaging" => ShrinkLikeAveraging(),
 ]
 
-"One model with one setting of its fitted simulation parameters."
+"One model with one setting of its fitted simulation parameters; `label` lists that setting."
 struct Candidate
     label::String
     model::PerceptionModel

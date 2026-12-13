@@ -65,7 +65,7 @@ Returns the vector of true object centres.
     n = scene_params.n_objects
     objects ~ Map(random_object_position)(fill(scene_params, n))
     readings ~ Map(noisy_reading)(collect(objects), fill(scene_params.reading_noise, n))
-    return Point[o for o in objects]
+    return Point[object for object in objects]
 end
 
 # ---------- decision: blocked or clear ----------
@@ -112,5 +112,5 @@ end
 "Draw one set of noisy readings for a scene whose true object centres are `objects`."
 function sample_readings(objects::AbstractVector{Point}, scene_params::SceneParams)
     noise = scene_params.reading_noise
-    [Point(o[1] + noise * randn(), o[2] + noise * randn()) for o in objects]
+    [Point(object[1] + noise * randn(), object[2] + noise * randn()) for object in objects]
 end

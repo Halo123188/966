@@ -18,10 +18,10 @@ TaskDirected(temperature::Float64) = TaskDirected(temperature, false)
 
 function split_extra_moves(rule::TaskDirected, relevance::TaskRelevance, particles,
                            circle_center::Point, scene_params::SceneParams, budget::MoveBudget)
-    n = length(relevance.log_relevance)
+    n_objects = length(relevance.log_relevance)
     if all(isinf, relevance.log_relevance)      # no object has shown any impact yet
         extra = rule.always_spends_extra_moves ? budget.extra_moves : 0
-        return (extra, fill(1.0 / n, n))
+        return (extra, fill(1.0 / n_objects, n_objects))
     end
     return (budget.extra_moves, softmax(relevance.log_relevance, rule.temperature))
 end

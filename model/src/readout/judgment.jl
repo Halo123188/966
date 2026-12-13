@@ -4,12 +4,12 @@
 
 "Keeps a predicted probability inside [lapse, 1 - lapse], so that no single trial scores -Inf."
 const LAPSE = 0.02
-clamp_probability(p) = clamp(p, LAPSE, 1.0 - LAPSE)
+clamp_probability(probability) = clamp(probability, LAPSE, 1.0 - LAPSE)
 
 "Log-likelihood of every trial's blocked / clear answer."
-function judgment_scores(data::Data, sims::Vector{SceneSims})
+function judgment_log_likelihoods(data::HumanData, simulations::Vector{SceneSimulations})
     map(enumerate(data.trials)) do (t, trial)
-        p = clamp_probability(mean(sims[data.scene_of_trial[t]].p_clear))
-        log(trial.answered_clear ? p : 1.0 - p)
+        prob_answer_clear = clamp_probability(mean(simulations[data.scene_of_trial[t]].share_clear))
+        log(trial.answered_clear ? prob_answer_clear : 1.0 - prob_answer_clear)
     end
 end

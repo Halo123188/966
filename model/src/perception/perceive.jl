@@ -41,18 +41,18 @@ Perceive one scene from its noisy `readings`. Returns
 """
 function perceive(model::PerceptionModel, readings::AbstractVector{Point}, circle_center::Point,
                   scene_params::SceneParams)
-    n = length(readings)
+    n_objects = length(readings)
     budget = model.budget
     particles = initial_particles(model.initial_guess, readings, circle_center, scene_params,
                                   model.n_particles)
-    relevance = TaskRelevance(n)
-    moves_per_object = zeros(Int64, n)
+    relevance = TaskRelevance(n_objects)
+    moves_per_object = zeros(Int64, n_objects)
     weights_per_cycle = Vector{Vector{Float64}}(undef, budget.n_cycles)
     for cycle = 1:budget.n_cycles
         extra, weights = split_extra_moves(model.allocation, relevance, particles, circle_center,
                                            scene_params, budget)
         moves_this_cycle = divide_moves(weights, extra) .+ budget.base_moves
-        for particle in particles, k = 1:n
+        for particle in particles, k = 1:n_objects
             refine_object_and_record!(relevance, model.update, particle, k, moves_this_cycle[k],
                                       readings, circle_center, scene_params)
         end

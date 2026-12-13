@@ -36,4 +36,4 @@ function softmax(x::Vector{Float64}, temperature::Float64 = 1.0)
     return out ./ sum(out)
 end
 
-normalise(w) = w ./ sum(w)
+normalise(weights) = weights ./ sum(weights)

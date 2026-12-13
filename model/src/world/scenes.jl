@@ -36,12 +36,12 @@ function load_scenes(path::AbstractString = SCENES_PATH)
     for line in lines[2:end]
         isempty(strip(line)) && continue
         fields = split(line, ',')
-        circle_centers = [Point(parse.(Float64, split(c, ':'))...)
-                          for c in split(fields[column("regions")], '|')]
+        circle_centers = [Point(parse.(Float64, split(circle_text, ':'))...)
+                          for circle_text in split(fields[column("regions")], '|')]
         objects = Point[]; roles = String[]; home_circle = Int[]
         companion_distance = Int[]; colors = String[]
-        for o in split(fields[column("objects")], '|')
-            parts = split(o, ':')            # x : y : role : circle : tier : colour
+        for object_text in split(fields[column("objects")], '|')
+            parts = split(object_text, ':')            # x : y : role : circle : tier : colour
             push!(objects, Point(parse(Float64, parts[1]), parse(Float64, parts[2])))
             push!(roles, String(parts[3]))
             push!(home_circle, parse(Int, parts[4]))

@@ -108,25 +108,25 @@ function initial_particles(guess::InitialGuess, readings::AbstractVector{Point},
                            circle_center::Point, scene_params::SceneParams, n_particles::Int)
     noise = scene_params.reading_noise
     particles = Vector{Particle}(undef, n_particles)
-    for p = 1:n_particles
-        positions = Point[initial_position(guess, r, circle_center, scene_params) for r in readings]
-        resting_points = Point[around_reading(r, noise, scene_params) for r in readings]
-        particles[p] = Particle(positions, resting_points, zeros(Int, length(readings)))
+    for i = 1:n_particles
+        positions = Point[initial_position(guess, reading, circle_center, scene_params) for reading in readings]
+        resting_points = Point[around_reading(reading, noise, scene_params) for reading in readings]
+        particles[i] = Particle(positions, resting_points, zeros(Int, length(readings)))
     end
     return particles
 end
 
 "Object positions held by each particle."
-particle_positions(particles::AbstractVector{Particle}) = [p.positions for p in particles]
+particle_positions(particles::AbstractVector{Particle}) = [particle.positions for particle in particles]
 
 "Mean position of object k across particles."
 mean_position(particles::AbstractVector{Particle}, k::Int) =
-    sum(p.positions[k] for p in particles) / length(particles)
+    sum(particle.positions[k] for particle in particles) / length(particles)
 
 "Spread of object k across particles: root-mean-square distance from the mean, per coordinate (px)."
 function position_spread(particles::AbstractVector{Particle}, k::Int)
-    m = mean_position(particles, k)
-    sqrt(sum(sum(abs2, p.positions[k] - m) for p in particles) / (2 * length(particles)))
+    center = mean_position(particles, k)
+    sqrt(sum(sum(abs2, particle.positions[k] - center) for particle in particles) / (2 * length(particles)))
 end
 
 # ---------- one unit of computation: a move on one object ----------

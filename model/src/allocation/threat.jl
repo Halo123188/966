@@ -12,14 +12,14 @@ blocks(position::Point, circle_center::Point, scene_params::SceneParams) =
 
 "Share of particles in which object k overlaps the target circle."
 blocking_share(particles, k::Int, circle_center::Point, scene_params::SceneParams) =
-    count(p -> blocks(p.positions[k], circle_center, scene_params), particles) / length(particles)
+    count(particle -> blocks(particle.positions[k], circle_center, scene_params), particles) / length(particles)
 
 function split_extra_moves(rule::Threat, relevance::TaskRelevance, particles,
                            circle_center::Point, scene_params::SceneParams, budget::MoveBudget)
-    n = length(relevance.log_relevance)
-    w = [(blocking_share(particles, k, circle_center, scene_params) + rule.floor)^(1 / rule.temperature)
-         for k = 1:n]
-    return (budget.extra_moves, normalise(w))
+    n_objects = length(relevance.log_relevance)
+    weights = [(blocking_share(particles, k, circle_center, scene_params) + rule.floor)^(1 / rule.temperature)
+               for k = 1:n_objects]
+    return (budget.extra_moves, normalise(weights))
 end
 
 fitted_parameters(rule::Threat) = "temperature=$(rule.temperature) floor=$(rule.floor)"

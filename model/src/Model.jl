@@ -1,4 +1,7 @@
 # Loads the whole model:  include("model/src/Model.jl")
+#
+# Index names used throughout:  k = an object in a scene,  t = a trial in the human data,
+# sim = a simulated trial,  c = a candidate (one setting of a model's parameters).
 
 using Gen
 using StaticArrays
